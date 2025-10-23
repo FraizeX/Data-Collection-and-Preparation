@@ -1,0 +1,63 @@
+1) Project goal
+Build an end-to-end pipeline—data collection, preparation, EDA, and visualization—using real sources:
+API: fetch Porsche model lists by year from the official NHTSA vPIC API.
+Web scraping: collect key specs from the official Porsche Model Comparison page (starting price “From $…”, power kW/hp, acceleration).
+Clean and merge sources; run EDA; create minimalist Seaborn visuals (pastel palette).
+Note: in this version of the code the top_speed_kph column is intentionally removed, so top speed is not used in EDA/plots.
+
+2) Data sources
+vPIC (NHTSA Vehicle API): GetModelsForMakeYear endpoint — official model catalog by make and year. Used for validation and for joining with the website data (marketing names may differ).
+Porsche Model Comparison: public comparison page showing, per model card, starting price, power (kW / hp), 0–60/62/100 times, and top speed (top speed is disabled in this code version).
+MSRP (reference): MSRP is the manufacturer’s suggested retail price (sticker price). We use the starting MSRP (“From $…”) shown on the site.
+
+3) Methodology
+3.1 Collection
+API: loop over years [2025, 2026] → GET /GetModelsForMakeYear/make/porsche/modelyear/{year}?format=json. Result: Model_Name, Model_Year.
+Scraping: HTML from https://compare.porsche.com/en-US. For robustness, each model card is parsed as a unit: within a card we look for the heading (model), the From $... price block, the kW / hp power line, and the acceleration text. (Top speed is disabled here.)
+3.2 Cleaning & merging
+Normalize model names: lowercase, remove porsche prefix, collapse spaces.
+Heuristic merge with vPIC: contains-match between normalized names (because marketing vs. official names can differ).
+Feature engineering:
+price_per_hp = starting_msrp_usd / power_hp
+hp_per_1k_usd = power_hp / (starting_msrp_usd / 1000)
+Acceleration standardized to 0–100 km/h:
+“0–100 km/h” → used as is;
+“0–62 mph” → treated as 0–100;
+“0–60 mph” → converted as t * 1.036.
+3.3 Artifacts
+CSV: *_merged.csv, *_desc.csv, *_corr.csv
+Charts (PNG): 6 files with a pastel theme.
+
+4) EDA & visualizations (summary)
+Exact values depend on current HTML and the model set at run time; Porsche may update layout/content.
+HP vs MSRP (scatter + reg): expected positive relationship—more power → higher price.
+MSRP by family (boxplot): medians compare 718/911/Taycan/Panamera/Macan/Cayenne.
+MSRP distribution (hist): reveals segments of base vs premium trims.
+0–100 vs MSRP (scatter + reg): faster cars (lower seconds) tend to be pricier.
+Top-12 by MSRP (barh): ranking of the highest starting prices.
+Correlation heatmap: matrix of starting_msrp_usd, power_hp, accel_0_100_s, price_per_hp, hp_per_1k_usd.
+
+5) Findings & interpretations
+Price vs power. power_hp correlates positively with starting_msrp_usd—expected for a performance brand; this is also reflected in price_per_hp.
+Peformance vs price. 0–100 time (lower is better) typically shows a negative relation with price: faster tends to be more expensive.
+Families. Median MSRP forms “steps” across families (SUV/EV/sports).
+Budget efficiency. hp_per_1k_usd helps compare where power per $1k is higher (often entry trims within families).
+
+6) Requirement checklist
+API + Web-scraping: vPIC + Porsche Compare — done.
+Cleaning/merge: normalization, heuristic join, features — done.
+EDA: descriptives and correlations — done.
+Visuals: ≥ 6, minimalist, Seaborn pastel — done.
+Format: Jupyter Notebook + short report — done.
+Academic integrity: open sources only; code and insights are original.
+
+7) Limitations & risks
+Site layout dependence. Porsche Compare is partly dynamic; DOM/text changes may break extraction and require adjustments.
+Name mapping. vPIC vs marketing names differ; simple contains-match can mis-map rare cases—manual rules/fuzzy matching can improve this.
+MSRP. It is a starting sticker price; real transaction prices vary (discounts/markups).
+
+8) Possible enhancements
+Re-enable and analyze top_speed_kph; add a “Top speed vs MSRP” chart (taken strictly from card text).
+Expand years/markets and compare US vs international pages.
+Improve model mapping (fuzzy matching, curated rules by series/family).
+Cache HTML/API responses for stable defense/demo.
